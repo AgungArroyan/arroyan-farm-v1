@@ -1,260 +1,2359 @@
-<!-- ... existing code ... -->
-        ...data.expenses.map(x => [
-          x.date, `Pengeluaran - ${x.type}`, x.note || '-',
-          0, 0, 0, 0, 0, 0, '-',
-          num(x.feedKg), 0, 0, -num(x.amount), 0, 0
-        ])
-      ];
-// ... existing code ...
-    // 7. Export Laporan PDF Lengkap
-    const pdfScriptCache = {};
-    function loadScriptOnce(src) {
-      if (!pdfScriptCache[src]) {
-        pdfScriptCache[src] = new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = src;
-          script.onload = () => resolve();
-          script.onerror = () => {
-            delete pdfScriptCache[src];
-            reject(new Error('Gagal memuat pustaka PDF'));
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#173f32" />
+  <title>Arroyan Farm — Manajemen Peternakan</title>
+  <style>
+    :root {
+      --green: #1d5b45;
+      --green2: #2e7659;
+      --mint: #eaf3ed;
+      --ink: #1c2b24;
+      --muted: #687870;
+      --line: #e2eae4;
+      --bg: #f4f7f5;
+      --white: #ffffff;
+      --red: #bd4b42;
+      --red-bg: #fff1f0;
+      --amber: #9c6214;
+      --amber-bg: #fff8e8;
+      --shadow: 0 8px 26px rgba(24, 52, 37, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .app {
+      max-width: 1180px;
+      margin: auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header & Navigasi */
+    .topbar {
+      background: linear-gradient(135deg, #174937 0%, #23684f 100%);
+      color: #fff;
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.16);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 18px;
+      margin: 0;
+      font-weight: 750;
+      letter-spacing: 0.2px;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      color: #d6e8de;
+      font-size: 12px;
+    }
+
+    .today {
+      font-size: 13px;
+      color: #e4f1ea;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 7px 12px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 20px;
+      background: var(--white);
+      border-bottom: 1px solid var(--line);
+      overflow-x: auto;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 14px;
+      border-radius: 10px;
+      white-space: nowrap;
+      font-weight: 650;
+      font-size: 13px;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab:hover {
+      background: #f2f6f3;
+      color: var(--ink);
+    }
+
+    .tab.active {
+      background: var(--mint);
+      color: var(--green);
+    }
+
+    /* Konten Utama */
+    main {
+      padding: 24px 20px 48px;
+      flex: 1;
+    }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .page-head h2 {
+      font-size: 23px;
+      margin: 0 0 4px;
+      letter-spacing: -0.4px;
+    }
+
+    .page-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .pill {
+      font-size: 11px;
+      color: var(--green);
+      background: var(--mint);
+      padding: 6px 11px;
+      border-radius: 99px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .metric-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 650;
+    }
+
+    .metric-value {
+      font-size: 25px;
+      font-weight: 780;
+      letter-spacing: -0.6px;
+      margin: 8px 0 3px;
+      word-break: break-word;
+    }
+
+    .metric-note {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .metric-icon {
+      float: right;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--mint);
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 750;
+      margin: 24px 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.18fr 0.82fr;
+      gap: 14px;
+    }
+
+    /* Panduan Cepat */
+    .quick-list {
+      display: grid;
+      gap: 4px;
+    }
+
+    .quick {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 10px;
+      border-radius: 10px;
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .quick:hover {
+      background: #f6faf7;
+    }
+
+    .quick:last-child {
+      border-bottom: 0;
+    }
+
+    .quick strong {
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .quick span.sub {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .check-badge {
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 99px;
+      font-size: 11px;
+      background: #e9efeb;
+      color: var(--muted);
+    }
+
+    .check-badge.done {
+      background: var(--green);
+      color: #fff;
+    }
+
+    .notice {
+      background: var(--amber-bg);
+      border: 1px solid #f0dfba;
+      color: var(--amber);
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      margin-top: 14px;
+    }
+
+    /* Formulir */
+    .form-card {
+      max-width: 780px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: #4b5b52;
+      font-weight: 700;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      border: 1px solid #d5e0d8;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .field input[readonly] {
+      background: #f5f8f6;
+      font-weight: 700;
+      color: var(--green);
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      border-color: var(--green2);
+      box-shadow: 0 0 0 3px rgba(46, 118, 89, 0.14);
+    }
+
+    .input-inline {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .input-inline input {
+      flex: 1;
+    }
+
+    .hint {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin: 2px 0 0;
+    }
+
+    /* Tombol */
+    .btn {
+      border: 0;
+      background: var(--green);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--green2);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn.secondary {
+      background: #eaf2ed;
+      color: var(--green);
+    }
+
+    .btn.secondary:hover:not(:disabled) {
+      background: #dceae1;
+    }
+
+    .btn.danger {
+      background: var(--red-bg);
+      color: var(--red);
+    }
+
+    .btn.danger:hover:not(:disabled) {
+      background: #ffe2e0;
+    }
+
+    .btn.xs {
+      padding: 5px 9px;
+      font-size: 11.5px;
+      border-radius: 7px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+      align-items: center;
+    }
+
+    /* Ringkasan Strip */
+    .summary-strip {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .summary-chip {
+      background: #f3f8f5;
+      border: 1px solid var(--line);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+    }
+
+    .summary-chip b {
+      color: var(--green);
+    }
+
+    /* Tabel */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 620px;
+    }
+
+    .table th,
+    .table td {
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--line);
+      font-size: 12.5px;
+      vertical-align: middle;
+    }
+
+    .table th {
+      background: #f7faf8;
+      color: #5e6e65;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+
+    .table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge.ok {
+      background: var(--mint);
+      color: var(--green);
+    }
+
+    .badge.warn {
+      background: var(--amber-bg);
+      color: var(--amber);
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 32px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .footer {
+      text-align: center;
+      color: #84928a;
+      font-size: 11.5px;
+      padding: 20px;
+      border-top: 1px solid var(--line);
+      background: var(--white);
+    }
+
+    .small {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Toast & Modal Kustom (Menggantikan alert & confirm) */
+    .toast-wrap {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: calc(100vw - 40px);
+    }
+
+    .toast {
+      background: #1c2b24;
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+      animation: slideUp 0.2s ease;
+    }
+
+    .toast.error {
+      background: var(--red);
+    }
+
+    .toast.success {
+      background: var(--green);
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 30, 24, 0.48);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      z-index: 90;
+    }
+
+    .modal-box {
+      background: #fff;
+      border-radius: 16px;
+      padding: 22px;
+      max-width: 420px;
+      width: 100%;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.2);
+    }
+
+    .modal-box h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+    }
+
+    .modal-box p {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Responsif */
+    @media (max-width: 860px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .topbar {
+        padding: 14px 16px;
+      }
+      .today {
+        display: none;
+      }
+      main {
+        padding: 18px 14px 40px;
+      }
+      .tabs {
+        padding: 8px 10px;
+      }
+      .tab {
+        padding: 8px 11px;
+      }
+      .page-head h2 {
+        font-size: 20px;
+      }
+      .grid {
+        gap: 10px;
+      }
+      .card {
+        padding: 14px;
+      }
+      .metric-value {
+        font-size: 21px;
+      }
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+      .field.full {
+        grid-column: auto;
+      }
+      .toast-wrap {
+        left: 14px;
+        right: 14px;
+        bottom: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">🐓</div>
+        <div>
+          <h1 id="headerFarmName">ARROYAN FARM</h1>
+          <p>Catatan operasional & keuangan ayam petelur</p>
+        </div>
+      </div>
+      <div class="today" id="todayLabel"></div>
+    </header>
+
+    <nav class="tabs" aria-label="Menu utama">
+      <button class="tab active" data-page="dashboard">▦ Dashboard</button>
+      <button class="tab" data-page="daily">✎ Catatan Harian</button>
+      <button class="tab" data-page="sales">▤ Penjualan</button>
+      <button class="tab" data-page="expenses">＋ Pengeluaran</button>
+      <button class="tab" data-page="history">☷ Riwayat & Laporan</button>
+    </nav>
+
+    <main>
+      <!-- HALAMAN 1: DASHBOARD -->
+      <section id="page-dashboard">
+        <div class="page-head">
+          <div>
+            <h2>Dashboard Peternakan</h2>
+            <p>Ringkasan populasi, produksi telur, stok gudang, dan arus kas harian.</p>
+          </div>
+          <span class="pill" id="conversionBadge">16 butir / kg</span>
+        </div>
+
+        <div class="grid">
+          <div class="card">
+            <span class="metric-icon">🐔</span>
+            <div class="metric-label">Ayam hidup</div>
+            <div class="metric-value" id="mBirds">0</div>
+            <div class="metric-note" id="mBirdsNote">Ekor aktif saat ini</div>
+          </div>
+          <div class="card">
+            <span class="metric-icon">🥚</span>
+            <div class="metric-label">Produksi hari ini</div>
+            <div class="metric-value" id="mEggs">0 btr</div>
+            <div class="metric-note" id="mEggsNote">Setara ±0,0 kg</div>
+          </div>
+          <div class="card">
+            <span class="metric-icon">📈</span>
+            <div class="metric-label">HDP hari ini</div>
+            <div class="metric-value" id="mHdp">0.0%</div>
+            <div class="metric-note" id="mHdpNote">Produksi ÷ ayam hidup</div>
+          </div>
+          <div class="card">
+            <span class="metric-icon">🌾</span>
+            <div class="metric-label">Stok pakan</div>
+            <div class="metric-value" id="mFeed">0.0 kg</div>
+            <div class="metric-note" id="mFeedNote">Sisa gudang saat ini</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div>
+            <h3 class="section-title">Ringkasan stok & kas hari ini</h3>
+            <div class="grid" style="grid-template-columns: repeat(2, minmax(0, 1fr))">
+              <div class="card">
+                <div class="metric-label">Stok telur layak jual</div>
+                <div class="metric-value" id="mStockEgg">0 btr</div>
+                <div class="metric-note" id="mStockEggNote">Setara ±0,0 kg (normal, kotor, retak)</div>
+              </div>
+              <div class="card">
+                <div class="metric-label">Kas masuk hari ini</div>
+                <div class="metric-value" id="mCashIn">Rp0</div>
+                <div class="metric-note" id="mSalesOmzetNote">Omzet penjualan: Rp0</div>
+              </div>
+              <div class="card">
+                <div class="metric-label">Pengeluaran hari ini</div>
+                <div class="metric-value" id="mExpense">Rp0</div>
+                <div class="metric-note" id="mExpenseNote">Kas keluar tercatat</div>
+              </div>
+              <div class="card">
+                <div class="metric-label">Selisih kas hari ini</div>
+                <div class="metric-value" id="mNet">Rp0</div>
+                <div class="metric-note" id="mNetNote">Kas masuk dikurangi pengeluaran</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="section-title">Alur penggunaan</h3>
+            <div class="card">
+              <div class="quick-list">
+                <div class="quick" id="guideStep1">
+                  <div>
+                    <strong><span class="check-badge" id="step1Check">1</span> Atur data awal & konversi</strong>
+                    <span class="sub">Populasi awal, stok pakan, dan standar butir/kg.</span>
+                  </div>
+                  <span>↓</span>
+                </div>
+                <div class="quick" id="guideStep2">
+                  <div>
+                    <strong><span class="check-badge" id="step2Check">2</span> Catat panen & pakan harian</strong>
+                    <span class="sub">Panen dihitung per butir, pakan dipakai, mati/afkir.</span>
+                  </div>
+                  <span>→</span>
+                </div>
+                <div class="quick" id="guideStep3">
+                  <div>
+                    <strong><span class="check-badge" id="step3Check">3</span> Catat penjualan per Kg / Butir</strong>
+                    <span class="sub">Timbangan kg otomatis memotong stok butir.</span>
+                  </div>
+                  <span>→</span>
+                </div>
+              </div>
+              <div class="notice">
+                Data tersimpan otomatis di browser perangkat ini. Gunakan menu <b>Riwayat & Laporan</b> untuk mengunduh PDF, CSV, atau cadangan data.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="section-title" id="setupSection">Pengaturan data awal & standar berat</h3>
+        <div class="card form-card">
+          <p class="small" style="margin-top: 0">
+            Atur populasi awal, stok pakan awal, serta standar rata-rata jumlah butir telur per 1 kg agar laporan panen (butir) dan penjualan (kg) selalu selaras.
+          </p>
+          <form id="setupForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="initialBirds">Jumlah ayam awal (ekor)</label>
+                <input type="number" id="initialBirds" min="0" step="1" required />
+              </div>
+              <div class="field">
+                <label for="initialFeed">Stok pakan awal (kg)</label>
+                <input type="number" id="initialFeed" min="0" step="0.1" required />
+              </div>
+              <div class="field">
+                <label for="eggsPerKg">Standar isi per 1 kg (butir/kg)</label>
+                <input type="number" id="eggsPerKg" min="10" max="30" step="0.5" value="16" required />
+                <span class="hint" id="gramPerEggPreview">Rata-rata ±62,5 gram / butir</span>
+              </div>
+              <div class="field">
+                <label for="farmName">Nama peternakan</label>
+                <input type="text" id="farmName" placeholder="Arroyan Farm" />
+              </div>
+              <div class="field">
+                <label for="startDate">Tanggal mulai pencatatan</label>
+                <input type="date" id="startDate" />
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn" type="submit">Simpan pengaturan</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- HALAMAN 2: CATATAN HARIAN -->
+      <section id="page-daily" class="hidden">
+        <div class="page-head">
+          <div>
+            <h2>Catatan Harian Kandang</h2>
+            <p>Input hasil panen telur per butir, pemakaian pakan, dan penyusutan ayam.</p>
+          </div>
+          <span class="pill hidden" id="editDailyBadge">Mode Edit Tanggal</span>
+        </div>
+
+        <div class="card form-card">
+          <form id="dailyForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="dailyDate">Tanggal</label>
+                <input type="date" id="dailyDate" required />
+              </div>
+              <div class="field">
+                <label for="eggNormal">Telur normal (butir)</label>
+                <input type="number" id="eggNormal" min="0" step="1" value="0" required />
+              </div>
+              <div class="field">
+                <label for="eggDirty">Telur kotor (butir)</label>
+                <input type="number" id="eggDirty" min="0" step="1" value="0" required />
+              </div>
+              <div class="field">
+                <label for="eggCracked">Telur retak (butir)</label>
+                <input type="number" id="eggCracked" min="0" step="1" value="0" required />
+              </div>
+              <div class="field">
+                <label for="eggAbnormal">Telur abnormal / kecil (butir)</label>
+                <input type="number" id="eggAbnormal" min="0" step="1" value="0" required />
+                <span class="hint">Tidak masuk stok telur layak jual</span>
+              </div>
+              <div class="field">
+                <label for="feedUsed">Pakan dipakai (kg)</label>
+                <input type="number" id="feedUsed" min="0" step="0.1" value="0" required />
+                <span class="hint" id="feedPerBirdPreview">Konsumsi: 0 g / ekor</span>
+              </div>
+              <div class="field">
+                <label for="deadBirds">Ayam mati (ekor)</label>
+                <input type="number" id="deadBirds" min="0" step="1" value="0" required />
+              </div>
+              <div class="field">
+                <label for="culledBirds">Ayam afkir (ekor)</label>
+                <input type="number" id="culledBirds" min="0" step="1" value="0" required />
+              </div>
+              <div class="field full">
+                <label for="dailyNote">Catatan kandang (opsional)</label>
+                <textarea id="dailyNote" rows="2" placeholder="Contoh: cuaca panas, pemberian vitamin air minum..."></textarea>
+              </div>
+            </div>
+
+            <div class="summary-strip">
+              <div class="summary-chip">Total panen: <b id="eggTotalPreview">0 butir (±0,0 kg)</b></div>
+              <div class="summary-chip">Masuk stok layak jual: <b id="eggStockPreview">0 butir (±0,0 kg)</b></div>
+            </div>
+
+            <div class="actions">
+              <button class="btn" type="submit" id="saveDailyBtn">Simpan catatan harian</button>
+              <button class="btn secondary hidden" type="button" id="cancelEditDailyBtn">Batal edit</button>
+            </div>
+          </form>
+        </div>
+
+        <h3 class="section-title">Catatan harian terakhir</h3>
+        <div id="recentDaily"></div>
+      </section>
+
+      <!-- HALAMAN 3: PENJUALAN -->
+      <section id="page-sales" class="hidden">
+        <div class="page-head">
+          <div>
+            <h2>Penjualan Telur</h2>
+            <p>Jual berdasarkan timbangan per Kg atau eceran per Butir dengan potong stok otomatis.</p>
+          </div>
+          <span class="pill" id="salesStockPill">Stok tersedia: 0 btr (±0,0 kg)</span>
+        </div>
+
+        <div class="card form-card">
+          <form id="salesForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="saleDate">Tanggal penjualan</label>
+                <input type="date" id="saleDate" required />
+              </div>
+              <div class="field">
+                <label for="buyer">Nama pembeli / pelanggan</label>
+                <input type="text" id="buyer" placeholder="Umum / Toko / Agen" />
+              </div>
+              <div class="field">
+                <label for="saleUnit">Satuan penjualan</label>
+                <select id="saleUnit">
+                  <option value="kg">Per Kg (Timbangan)</option>
+                  <option value="butir">Per Butir (Eceran)</option>
+                </select>
+              </div>
+              <div class="field" id="saleWeightField">
+                <label for="saleWeightKg">Berat timbangan (kg)</label>
+                <input type="number" id="saleWeightKg" min="0.05" step="0.01" placeholder="Contoh: 15.5" required />
+              </div>
+              <div class="field">
+                <label for="saleUnitPrice" id="saleUnitPriceLabel">Harga per kg (Rp)</label>
+                <input type="number" id="saleUnitPrice" min="1" step="1" placeholder="Contoh: 27000" required />
+              </div>
+              <div class="field">
+                <label for="saleQty" id="saleQtyLabel">Jumlah potong stok (butir)</label>
+                <input type="number" id="saleQty" min="1" step="1" required />
+                <span class="hint" id="saleQtyHint">Otomatis dari berat timbangan, dapat disesuaikan jika jumlah tray dihitung pasti</span>
+              </div>
+              <div class="field">
+                <label for="saleTotalPreview">Total tagihan</label>
+                <input type="text" id="saleTotalPreview" readonly value="Rp0" />
+              </div>
+              <div class="field">
+                <label for="salePaid">Uang diterima sekarang (Rp)</label>
+                <div class="input-inline">
+                  <input type="number" id="salePaid" min="0" step="1" required />
+                  <button class="btn secondary" type="button" id="fillFullPaidBtn" title="Samakan dengan total tagihan">Lunas</button>
+                </div>
+                <span class="hint" id="saleDebtHint">Status: Lunas</span>
+              </div>
+            </div>
+
+            <div class="actions">
+              <button class="btn" type="submit">Simpan penjualan</button>
+            </div>
+          </form>
+        </div>
+
+        <h3 class="section-title">Penjualan terakhir</h3>
+        <div id="recentSales"></div>
+      </section>
+
+      <!-- HALAMAN 4: PENGELUARAN -->
+      <section id="page-expenses" class="hidden">
+        <div class="page-head">
+          <div>
+            <h2>Pengeluaran & Pembelian Pakan</h2>
+            <p>Catat biaya operasional. Pembelian pakan otomatis menambah stok pakan di gudang.</p>
+          </div>
+        </div>
+
+        <div class="card form-card">
+          <form id="expenseForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="expenseDate">Tanggal</label>
+                <input type="date" id="expenseDate" required />
+              </div>
+              <div class="field">
+                <label for="expenseType">Kategori pengeluaran</label>
+                <select id="expenseType">
+                  <option value="Pakan masuk">Pembelian pakan (stok bertambah)</option>
+                  <option value="Vitamin/obat">Vitamin / obat / vaksin</option>
+                  <option value="Listrik dan air">Listrik dan air</option>
+                  <option value="Transportasi">Transportasi & kirim</option>
+                  <option value="Perawatan kandang">Perawatan & alat kandang</option>
+                  <option value="Tenaga kerja">Tenaga kerja</option>
+                  <option value="Lainnya">Lainnya</option>
+                </select>
+              </div>
+              <div class="field" id="feedPurchaseField">
+                <label for="feedBought">Jumlah pakan dibeli (kg)</label>
+                <input type="number" id="feedBought" min="0" step="0.1" value="0" />
+              </div>
+              <div class="field">
+                <label for="expenseAmount">Nominal dibayar (Rp)</label>
+                <input type="number" id="expenseAmount" min="1" step="1" placeholder="Contoh: 425000" required />
+              </div>
+              <div class="field full">
+                <label for="expenseNote">Keterangan</label>
+                <input type="text" id="expenseNote" placeholder="Contoh: pembelian 5 sak pakan layer" />
+              </div>
+            </div>
+
+            <div class="actions">
+              <button class="btn" type="submit">Simpan pengeluaran</button>
+            </div>
+          </form>
+        </div>
+
+        <h3 class="section-title">Pengeluaran terakhir</h3>
+        <div id="recentExpenses"></div>
+      </section>
+
+      <!-- HALAMAN 5: RIWAYAT & LAPORAN -->
+      <section id="page-history" class="hidden">
+        <div class="page-head">
+          <div>
+            <h2>Riwayat & Laporan Lengkap</h2>
+            <p>Rekap seluruh periode dan ekspor laporan ke PDF, CSV, atau file cadangan.</p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn" type="button" id="exportPdfBtn">Unduh PDF</button>
+            <button class="btn secondary" type="button" id="exportCsvBtn">Unduh CSV</button>
+          </div>
+        </div>
+
+        <h3 class="section-title">Ringkasan keseluruhan periode</h3>
+        <div class="grid">
+          <div class="card">
+            <div class="metric-label">Total telur diproduksi</div>
+            <div class="metric-value" id="rEggs">0 btr</div>
+            <div class="metric-note" id="rEggsKg">Setara ±0,0 kg</div>
+          </div>
+          <div class="card">
+            <div class="metric-label">Total omzet penjualan</div>
+            <div class="metric-value" id="rSales">Rp0</div>
+            <div class="metric-note" id="rCashIn">Kas diterima: Rp0</div>
+          </div>
+          <div class="card">
+            <div class="metric-label">Total pengeluaran</div>
+            <div class="metric-value" id="rExpenses">Rp0</div>
+            <div class="metric-note" id="rNetCash">Selisih kas riil: Rp0</div>
+          </div>
+          <div class="card">
+            <div class="metric-label">Piutang belum lunas</div>
+            <div class="metric-value" id="rDebt">Rp0</div>
+            <div class="metric-note">Tagihan pelanggan belum dibayar</div>
+          </div>
+        </div>
+
+        <h3 class="section-title">Riwayat catatan harian</h3>
+        <div id="dailyTable"></div>
+
+        <h3 class="section-title">Riwayat penjualan telur</h3>
+        <div id="salesTable"></div>
+
+        <h3 class="section-title">Riwayat pengeluaran</h3>
+        <div id="expenseTable"></div>
+
+        <div class="notice">
+          Catatan: Laporan ini menyajikan arus kas masuk (uang benar-benar diterima) dan arus kas keluar. Pembelian pakan dicatat sebagai pengeluaran pada tanggal pembelian.
+        </div>
+
+        <div class="actions">
+          <button class="btn secondary" type="button" id="backupJsonBtn">Cadangkan Data (JSON)</button>
+          <label class="btn secondary" style="cursor: pointer;">
+            Pulihkan Data (JSON)
+            <input type="file" id="restoreJsonInput" accept=".json,application/json" class="hidden" />
+          </label>
+          <button class="btn danger" type="button" id="resetBtn">Hapus seluruh data lokal</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span id="footerFarmName">Arroyan Farm</span> · Manajemen Peternakan Ayam Petelur · Data tersimpan lokal di browser ini
+    </footer>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-wrap" id="toastContainer"></div>
+
+  <!-- Modal Konfirmasi -->
+  <div class="modal-backdrop hidden" id="confirmModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="modalTitle">Konfirmasi</h3>
+      <p id="modalMessage">Apakah Anda yakin?</p>
+      <div class="modal-actions">
+        <button class="btn secondary" type="button" id="modalCancelBtn">Batal</button>
+        <button class="btn danger" type="button" id="modalConfirmBtn">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'arroyanFarmSimpleV1';
+      const $ = (id) => document.getElementById(id);
+      const num = (v) => {
+        const parsed = parseFloat(v);
+        return Number.isFinite(parsed) ? parsed : 0;
+      };
+      const int = (v) => Math.round(num(v));
+      const rupiah = (v) => 'Rp' + Math.round(num(v)).toLocaleString('id-ID');
+      const fmt = (v) => Math.round(num(v)).toLocaleString('id-ID');
+      const getToday = () => new Date().toLocaleDateString('en-CA');
+      const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+      function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        }[c]));
+      }
+
+      // Notifikasi Toast (Pengganti alert)
+      function showToast(message, type = 'success') {
+        const wrap = $('toastContainer');
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        el.textContent = message;
+        wrap.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.2s';
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      // Modal Konfirmasi (Pengganti confirm)
+      function askConfirm(title, message, confirmLabel = 'Ya, Lanjutkan', isDanger = true) {
+        return new Promise((resolve) => {
+          const modal = $('confirmModal');
+          const confirmBtn = $('modalConfirmBtn');
+          const cancelBtn = $('modalCancelBtn');
+
+          $('modalTitle').textContent = title;
+          $('modalMessage').textContent = message;
+          confirmBtn.textContent = confirmLabel;
+          confirmBtn.className = isDanger ? 'btn danger' : 'btn';
+          modal.classList.remove('hidden');
+
+          const cleanup = (result) => {
+            modal.classList.add('hidden');
+            confirmBtn.removeEventListener('click', onConfirm);
+            cancelBtn.removeEventListener('click', onCancel);
+            modal.removeEventListener('click', onBackdrop);
+            resolve(result);
           };
-          document.head.appendChild(script);
+
+          const onConfirm = () => cleanup(true);
+          const onCancel = () => cleanup(false);
+          const onBackdrop = (e) => {
+            if (e.target === modal) cleanup(false);
+          };
+
+          confirmBtn.addEventListener('click', onConfirm);
+          cancelBtn.addEventListener('click', onCancel);
+          modal.addEventListener('click', onBackdrop);
         });
       }
-      return pdfScriptCache[src];
-    }
 
-    async function ensurePdfLibraries() {
-      if (!window.jspdf) {
-        await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
-      }
-      if (!window.jspdf?.jsPDF?.API?.autoTable) {
-        await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
-      }
-    }
-
-    async function exportToPdf() {
-      const pdfBtn = $('exportPdfBtn');
-      const originalText = pdfBtn ? pdfBtn.textContent : 'Unduh PDF';
-      if (pdfBtn) {
-        pdfBtn.disabled = true;
-        pdfBtn.textContent = 'Menyiapkan PDF...';
+      // Normalisasi & migrasi data lokal
+      function defaultData() {
+        return {
+          settings: {
+            initialBirds: 0,
+            initialFeed: 0,
+            eggsPerKg: 16,
+            farmName: 'Arroyan Farm',
+            startDate: getToday()
+          },
+          daily: [],
+          sales: [],
+          expenses: []
+        };
       }
 
-      try {
-        await ensurePdfLibraries();
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-        const pageWidth = doc.internal.pageSize.getWidth();
-        const margin = 14;
+      function normalizeData(raw) {
+        const base = defaultData();
+        if (!raw || typeof raw !== 'object') return base;
+        const s = raw.settings || {};
+        base.settings = {
+          initialBirds: Math.max(0, int(s.initialBirds)),
+          initialFeed: Math.max(0, num(s.initialFeed)),
+          eggsPerKg: num(s.eggsPerKg) >= 10 && num(s.eggsPerKg) <= 30 ? num(s.eggsPerKg) : 16,
+          farmName: (s.farmName || 'Arroyan Farm').trim(),
+          startDate: s.startDate || getToday()
+        };
+
+        base.daily = Array.isArray(raw.daily)
+          ? raw.daily.map((d) => ({
+              id: d.id || makeId(),
+              date: d.date || getToday(),
+              normal: Math.max(0, int(d.normal)),
+              dirty: Math.max(0, int(d.dirty)),
+              cracked: Math.max(0, int(d.cracked)),
+              abnormal: Math.max(0, int(d.abnormal)),
+              feed: Math.max(0, num(d.feed)),
+              dead: Math.max(0, int(d.dead)),
+              culled: Math.max(0, int(d.culled)),
+              note: d.note || ''
+            }))
+          : [];
+
+        const ratio = base.settings.eggsPerKg;
+        base.sales = Array.isArray(raw.sales)
+          ? raw.sales.map((x) => {
+              const qty = Math.max(1, int(x.qty));
+              const unit = x.unit === 'kg' ? 'kg' : 'butir';
+              const weightKg = num(x.weightKg) > 0 ? num(x.weightKg) : +(qty / ratio).toFixed(2);
+              const total = Math.max(0, int(x.total));
+              const unitPrice = num(x.unitPrice) > 0
+                ? num(x.unitPrice)
+                : (unit === 'kg' && weightKg > 0 ? Math.round(total / weightKg) : Math.round(total / qty));
+              return {
+                id: x.id || makeId(),
+                date: x.date || getToday(),
+                buyer: x.buyer || 'Umum',
+                unit,
+                weightKg,
+                unitPrice,
+                qty,
+                total,
+                paid: Math.min(total, Math.max(0, int(x.paid)))
+              };
+            })
+          : [];
+
+        base.expenses = Array.isArray(raw.expenses)
+          ? raw.expenses.map((x) => ({
+              id: x.id || makeId(),
+              date: x.date || getToday(),
+              type: x.type || 'Lainnya',
+              feedKg: Math.max(0, num(x.feedKg)),
+              amount: Math.max(0, int(x.amount)),
+              note: x.note || ''
+            }))
+          : [];
+
+        return base;
+      }
+
+      let data = normalizeData(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'));
+      let saleQtyManual = false;
+      let salePaidManual = false;
+
+      function save() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        render();
+      }
+
+      // Kalkulasi Inti
+      const getEggsPerKg = () => num(data.settings.eggsPerKg) || 16;
+      const eggsToKg = (eggs) => num(eggs) / getEggsPerKg();
+      const totalEgg = (d) => int(d.normal) + int(d.dirty) + int(d.cracked) + int(d.abnormal);
+      const sellableEgg = (d) => int(d.normal) + int(d.dirty) + int(d.cracked);
+      const totalDeadCulled = () => data.daily.reduce((s, d) => s + int(d.dead) + int(d.culled), 0);
+      const birdsNow = () => Math.max(0, int(data.settings.initialBirds) - totalDeadCulled());
+      const feedStock = () =>
+        num(data.settings.initialFeed) +
+        data.expenses.reduce((s, e) => s + num(e.feedKg), 0) -
+        data.daily.reduce((s, d) => s + num(d.feed), 0);
+      const eggStock = () =>
+        data.daily.reduce((s, d) => s + sellableEgg(d), 0) -
+        data.sales.reduce((s, x) => s + int(x.qty), 0);
+
+      function setDates() {
+        const today = getToday();
+        ['dailyDate', 'saleDate', 'expenseDate'].forEach((id) => {
+          $(id).value = today;
+        });
+        $('startDate').value = data.settings.startDate || today;
+        $('todayLabel').textContent = new Date().toLocaleDateString('id-ID', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        });
+      }
+
+      function renderTable(headers, rows, emptyText = 'Belum ada data yang dicatat.') {
+        if (!rows.length) {
+          return `<div class="card empty">${esc(emptyText)}</div>`;
+        }
+        return `
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr>
+              </thead>
+              <tbody>${rows.join('')}</tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      // Render Utama
+      function render() {
         const today = getToday();
         const ratio = getEggsPerKg();
-        const farmName = (data.settings.farmName || 'Arroyan Farm').trim();
+        const farmName = data.settings.farmName || 'Arroyan Farm';
 
-        // Hitung ringkasan utama
+        $('headerFarmName').textContent = farmName.toUpperCase();
+        $('footerFarmName').textContent = farmName;
+        document.title = `${farmName} — Manajemen Peternakan`;
+        $('conversionBadge').textContent = `${ratio} btr/kg (±${(1000 / ratio).toFixed(1)} g)`;
+
         const alive = birdsNow();
+        const dayRec = data.daily.find((d) => d.date === today);
+        const eggsToday = dayRec ? totalEgg(dayRec) : 0;
+        const hdp = alive > 0 ? (eggsToday / alive) * 100 : 0;
         const currentFeed = feedStock();
-        const currentEggs = eggStock();
-        const totalProduced = data.daily.reduce((s, d) => s + totalEgg(d), 0);
-        const totalSold = data.sales.reduce((s, x) => s + num(x.qty), 0);
-        const totalSoldKg = data.sales.reduce((s, x) => s + num(x.weightKg), 0);
-        const totalOmzet = data.sales.reduce((s, x) => s + num(x.total), 0);
-        const totalCashIn = data.sales.reduce((s, x) => s + num(x.paid), 0);
-        const totalDebt = data.sales.reduce((s, x) => s + Math.max(0, num(x.total) - num(x.paid)), 0);
-        const totalExp = data.expenses.reduce((s, x) => s + num(x.amount), 0);
-        const netCash = totalCashIn - totalExp;
+        const currentEggStock = eggStock();
 
-        // Kop Laporan
-        doc.setFillColor(29, 91, 69);
-        doc.rect(0, 0, pageWidth, 28, 'F');
-        doc.setTextColor(255, 255, 255);
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(15);
-        doc.text(farmName.toUpperCase(), margin, 12);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9.5);
-        doc.text('Laporan Operasional & Keuangan Peternakan Ayam Petelur', margin, 18);
-        doc.setFontSize(8.5);
-        doc.text(`Periode: ${data.settings.startDate || today} s/d ${today}   |   Standar: ${ratio} butir/kg`, margin, 23.5);
+        $('mBirds').textContent = `${fmt(alive)} ekor`;
+        $('mBirdsNote').textContent = `Awal ${fmt(data.settings.initialBirds)} · Susut ${fmt(totalDeadCulled())} ekor`;
 
-        let y = 35;
+        $('mEggs').textContent = `${fmt(eggsToday)} btr`;
+        $('mEggsNote').textContent = `Setara ±${eggsToKg(eggsToday).toFixed(1)} kg`;
 
-        // Bagian 1: Ringkasan Kondisi & Keuangan
-        doc.setTextColor(28, 43, 36);
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(11);
-        doc.text('1. Ringkasan Kondisi & Keuangan Usaha', margin, y);
-        y += 3;
+        $('mHdp').textContent = `${hdp.toFixed(1)}%`;
+        $('mHdpNote').textContent = alive > 0 ? `${fmt(eggsToday)} btr ÷ ${fmt(alive)} ekor` : 'Isi populasi ayam awal';
 
-        doc.autoTable({
-          startY: y,
-          margin: { left: margin, right: margin },
-          theme: 'grid',
-          styles: { fontSize: 8.5, cellPadding: 2.5, textColor: [28, 43, 36] },
-          headStyles: { fillColor: [234, 243, 237], textColor: [29, 91, 69], fontStyle: 'bold' },
-          head: [['Indikator Operasional', 'Nilai', 'Indikator Keuangan', 'Nilai']],
-          body: [
-            ['Populasi Ayam Awal', `${fmt(data.settings.initialBirds)} ekor`, 'Total Omzet Penjualan', rupiah(totalOmzet)],
-            ['Ayam Hidup Saat Ini', `${fmt(alive)} ekor (susut ${fmt(totalDeadCulled())})`, 'Total Kas Diterima', rupiah(totalCashIn)],
-            ['Stok Pakan Tersisa', `${currentFeed.toFixed(1)} kg`, 'Piutang Belum Lunas', rupiah(totalDebt)],
-            ['Stok Telur Layak Jual', `${fmt(currentEggs)} btr (±${(currentEggs / ratio).toFixed(1)} kg)`, 'Total Pengeluaran', rupiah(totalExp)],
-            ['Total Telur Diproduksi', `${fmt(totalProduced)} btr (±${(totalProduced / ratio).toFixed(1)} kg)`, 'Selisih Kas (Masuk - Keluar)', rupiah(netCash)],
-            ['Total Telur Terjual', `${fmt(totalSold)} btr (${totalSoldKg.toFixed(1)} kg)`, 'Tanggal Cetak Laporan', today]
-          ]
-        });
+        $('mFeed').textContent = `${currentFeed.toFixed(1)} kg`;
+        // Estimasi ketahanan pakan berdasarkan rata-rata pemakaian harian
+        const avgDailyFeed = data.daily.length
+          ? data.daily.reduce((s, d) => s + num(d.feed), 0) / data.daily.length
+          : 0;
+        $('mFeedNote').textContent =
+          avgDailyFeed > 0
+            ? `Estimasi cukup ±${Math.floor(currentFeed / avgDailyFeed)} hari`
+            : 'Sisa gudang saat ini';
 
-        y = (doc.lastAutoTable?.finalY || y) + 8;
+        $('mStockEgg').textContent = `${fmt(currentEggStock)} btr`;
+        $('mStockEggNote').textContent = `Setara ±${eggsToKg(currentEggStock).toFixed(1)} kg (normal, kotor, retak)`;
+        $('salesStockPill').textContent = `Stok tersedia: ${fmt(currentEggStock)} btr (±${eggsToKg(currentEggStock).toFixed(1)} kg)`;
 
-        // Bagian 2: Riwayat Catatan Harian
-        if (y > 250) { doc.addPage(); y = 18; }
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(11);
-        doc.text('2. Riwayat Catatan Harian', margin, y);
-        y += 3;
+        const salesTodayList = data.sales.filter((x) => x.date === today);
+        const omzetToday = salesTodayList.reduce((s, x) => s + int(x.total), 0);
+        const cashInToday = salesTodayList.reduce((s, x) => s + int(x.paid), 0);
+        const expToday = data.expenses.filter((x) => x.date === today).reduce((s, x) => s + int(x.amount), 0);
+        const netToday = cashInToday - expToday;
 
+        $('mCashIn').textContent = rupiah(cashInToday);
+        $('mSalesOmzetNote').textContent = `Omzet penjualan hari ini: ${rupiah(omzetToday)}`;
+        $('mExpense').textContent = rupiah(expToday);
+        $('mNet').textContent = rupiah(netToday);
+        $('mNet').style.color = netToday < 0 ? 'var(--red)' : 'var(--ink)';
+
+        // Status panduan
+        $('step1Check').classList.toggle('done', int(data.settings.initialBirds) > 0);
+        $('step1Check').textContent = int(data.settings.initialBirds) > 0 ? '✓' : '1';
+        $('step2Check').classList.toggle('done', data.daily.length > 0);
+        $('step2Check').textContent = data.daily.length > 0 ? '✓' : '2';
+        $('step3Check').classList.toggle('done', data.sales.length > 0);
+        $('step3Check').textContent = data.sales.length > 0 ? '✓' : '3';
+
+        // Isi nilai form pengaturan
+        $('initialBirds').value = data.settings.initialBirds;
+        $('initialFeed').value = data.settings.initialFeed;
+        $('eggsPerKg').value = data.settings.eggsPerKg;
+        $('farmName').value = farmName;
+        $('startDate').value = data.settings.startDate || today;
+        updateGramPreview();
+
+        // Urutkan terbaru
         const sortedDaily = data.daily.slice().sort((a, b) => b.date.localeCompare(a.date));
-        doc.autoTable({
-          startY: y,
-          margin: { left: margin, right: margin },
-          theme: 'striped',
-          styles: { fontSize: 7.5, cellPadding: 2, textColor: [28, 43, 36] },
-          headStyles: { fillColor: [29, 91, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
-          head: [['Tanggal', 'Normal', 'Kotor', 'Retak', 'Abn.', 'Total (Btr)', 'Est. (Kg)', 'Pakan (Kg)', 'Mati', 'Afkir', 'Catatan']],
-          body: sortedDaily.length
-            ? sortedDaily.map(d => {
-                const tot = totalEgg(d);
-                return [
-                  d.date,
-                  fmt(d.normal),
-                  fmt(d.dirty),
-                  fmt(d.cracked),
-                  fmt(d.abnormal),
-                  fmt(tot),
-                  (tot / ratio).toFixed(1),
-                  num(d.feed).toFixed(1),
-                  fmt(d.dead),
-                  fmt(d.culled),
-                  (d.note || '-').slice(0, 35)
-                ];
-              })
-            : [['-', '-', '-', '-', '-', 'Belum ada catatan harian', '-', '-', '-', '-', '-']]
-        });
-
-        y = (doc.lastAutoTable?.finalY || y) + 8;
-
-        // Bagian 3: Riwayat Penjualan Telur
-        if (y > 250) { doc.addPage(); y = 18; }
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(11);
-        doc.text('3. Riwayat Penjualan Telur', margin, y);
-        y += 3;
-
         const sortedSales = data.sales.slice().sort((a, b) => b.date.localeCompare(a.date));
-        doc.autoTable({
-          startY: y,
-          margin: { left: margin, right: margin },
-          theme: 'striped',
-          styles: { fontSize: 7.5, cellPadding: 2, textColor: [28, 43, 36] },
-          headStyles: { fillColor: [29, 91, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
-          head: [['Tanggal', 'Pembeli', 'Satuan', 'Berat (Kg)', 'Stok (Btr)', 'Total Tagihan', 'Dibayar', 'Status']],
-          body: sortedSales.length
-            ? sortedSales.map(x => {
-                const sisa = Math.max(0, num(x.total) - num(x.paid));
-                return [
-                  x.date,
-                  (x.buyer || 'Umum').slice(0, 22),
-                  x.unit === 'kg' ? 'Per Kg' : 'Per Butir',
-                  num(x.weightKg).toFixed(2),
-                  fmt(x.qty),
-                  rupiah(x.total),
-                  rupiah(x.paid),
-                  sisa === 0 ? 'Lunas' : `Piutang ${rupiah(sisa)}`
-                ];
-              })
-            : [['-', 'Belum ada catatan penjualan', '-', '-', '-', '-', '-', '-']]
-        });
-
-        y = (doc.lastAutoTable?.finalY || y) + 8;
-
-        // Bagian 4: Riwayat Pengeluaran & Pembelian
-        if (y > 250) { doc.addPage(); y = 18; }
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(11);
-        doc.text('4. Riwayat Pengeluaran & Pembelian', margin, y);
-        y += 3;
-
         const sortedExpenses = data.expenses.slice().sort((a, b) => b.date.localeCompare(a.date));
-        doc.autoTable({
-          startY: y,
-          margin: { left: margin, right: margin },
-          theme: 'striped',
-          styles: { fontSize: 7.5, cellPadding: 2, textColor: [28, 43, 36] },
-          headStyles: { fillColor: [29, 91, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
-          head: [['Tanggal', 'Kategori', 'Keterangan', 'Pakan Masuk (Kg)', 'Nominal (Rp)']],
-          body: sortedExpenses.length
-            ? sortedExpenses.map(x => [
-                x.date,
-                x.type,
-                (x.note || '-').slice(0, 45),
-                num(x.feedKg) > 0 ? num(x.feedKg).toFixed(1) : '-',
-                rupiah(x.amount)
-              ])
-            : [['-', 'Belum ada catatan pengeluaran', '-', '-', '-']]
-        });
 
-        // Nomor halaman di footer setiap halaman
-        const pageCount = doc.internal.getNumberOfPages();
-        for (let i = 1; i <= pageCount; i++) {
-          doc.setPage(i);
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(8);
-          doc.setTextColor(113, 128, 120);
-          doc.text(
-            `${farmName} · Laporan Otomatis   |   Halaman ${i} dari ${pageCount}`,
-            margin,
-            doc.internal.pageSize.getHeight() - 8
+        // Tabel ringkas di tab masing-masing
+        $('recentDaily').innerHTML = renderTable(
+          ['Tanggal', 'Panen (Btr)', 'Est. (Kg)', 'Pakan', 'Mati/Afkir', 'Aksi'],
+          sortedDaily.slice(0, 6).map((d) => {
+            const tot = totalEgg(d);
+            return `
+              <tr>
+                <td><b>${esc(d.date)}</b></td>
+                <td>${fmt(tot)} btr</td>
+                <td>±${eggsToKg(tot).toFixed(1)} kg</td>
+                <td>${num(d.feed).toFixed(1)} kg</td>
+                <td>${int(d.dead)} / ${int(d.culled)}</td>
+                <td>
+                  <div class="row-actions">
+                    <button class="btn secondary xs" type="button" data-edit-daily="${esc(d.date)}">Edit</button>
+                    <button class="btn danger xs" type="button" data-del-daily="${esc(d.id)}">Hapus</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+        );
+
+        $('recentSales').innerHTML = renderTable(
+          ['Tanggal', 'Pembeli', 'Jumlah', 'Tagihan', 'Dibayar', 'Status', 'Aksi'],
+          sortedSales.slice(0, 6).map((x) => {
+            const sisa = Math.max(0, int(x.total) - int(x.paid));
+            const qtyText =
+              x.unit === 'kg'
+                ? `${num(x.weightKg).toFixed(2)} kg (${fmt(x.qty)} btr)`
+                : `${fmt(x.qty)} btr (±${num(x.weightKg).toFixed(2)} kg)`;
+            return `
+              <tr>
+                <td>${esc(x.date)}</td>
+                <td>${esc(x.buyer || 'Umum')}</td>
+                <td>${qtyText}</td>
+                <td>${rupiah(x.total)}</td>
+                <td>${rupiah(x.paid)}</td>
+                <td>${sisa === 0 ? '<span class="badge ok">Lunas</span>' : `<span class="badge warn">Piutang ${rupiah(sisa)}</span>`}</td>
+                <td>
+                  <div class="row-actions">
+                    ${sisa > 0 ? `<button class="btn secondary xs" type="button" data-settle-sale="${esc(x.id)}">Lunasi</button>` : ''}
+                    <button class="btn danger xs" type="button" data-del-sale="${esc(x.id)}">Hapus</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+        );
+
+        $('recentExpenses').innerHTML = renderTable(
+          ['Tanggal', 'Kategori', 'Keterangan', 'Nominal', 'Aksi'],
+          sortedExpenses.slice(0, 6).map((x) => `
+            <tr>
+              <td>${esc(x.date)}</td>
+              <td>${esc(x.type)}${num(x.feedKg) > 0 ? ` (+${num(x.feedKg).toFixed(1)} kg)` : ''}</td>
+              <td>${esc(x.note || '-')}</td>
+              <td>${rupiah(x.amount)}</td>
+              <td>
+                <button class="btn danger xs" type="button" data-del-expense="${esc(x.id)}">Hapus</button>
+              </td>
+            </tr>
+          `)
+        );
+
+        // Ringkasan & Tabel Lengkap di Tab Laporan
+        const totalEggsAll = data.daily.reduce((s, d) => s + totalEgg(d), 0);
+        const totalOmzetAll = data.sales.reduce((s, x) => s + int(x.total), 0);
+        const totalCashInAll = data.sales.reduce((s, x) => s + int(x.paid), 0);
+        const totalExpensesAll = data.expenses.reduce((s, x) => s + int(x.amount), 0);
+        const totalDebtAll = data.sales.reduce((s, x) => s + Math.max(0, int(x.total) - int(x.paid)), 0);
+
+        $('rEggs').textContent = `${fmt(totalEggsAll)} btr`;
+        $('rEggsKg').textContent = `Setara ±${eggsToKg(totalEggsAll).toFixed(1)} kg`;
+        $('rSales').textContent = rupiah(totalOmzetAll);
+        $('rCashIn').textContent = `Kas diterima: ${rupiah(totalCashInAll)}`;
+        $('rExpenses').textContent = rupiah(totalExpensesAll);
+        $('rNetCash').textContent = `Selisih kas riil: ${rupiah(totalCashInAll - totalExpensesAll)}`;
+        $('rDebt').textContent = rupiah(totalDebtAll);
+
+        $('dailyTable').innerHTML = renderTable(
+          ['Tanggal', 'Normal', 'Kotor', 'Retak', 'Abn.', 'Total (Btr)', 'Est. (Kg)', 'Pakan', 'Mati/Afkir', 'Catatan', 'Aksi'],
+          sortedDaily.map((d) => {
+            const tot = totalEgg(d);
+            return `
+              <tr>
+                <td><b>${esc(d.date)}</b></td>
+                <td>${fmt(d.normal)}</td>
+                <td>${fmt(d.dirty)}</td>
+                <td>${fmt(d.cracked)}</td>
+                <td>${fmt(d.abnormal)}</td>
+                <td><b>${fmt(tot)}</b></td>
+                <td>±${eggsToKg(tot).toFixed(1)} kg</td>
+                <td>${num(d.feed).toFixed(1)} kg</td>
+                <td>${int(d.dead)} / ${int(d.culled)}</td>
+                <td>${esc(d.note || '-')}</td>
+                <td>
+                  <div class="row-actions">
+                    <button class="btn secondary xs" type="button" data-edit-daily="${esc(d.date)}">Edit</button>
+                    <button class="btn danger xs" type="button" data-del-daily="${esc(d.id)}">Hapus</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+        );
+
+        $('salesTable').innerHTML = renderTable(
+          ['Tanggal', 'Pembeli', 'Satuan', 'Berat (Kg)', 'Stok (Btr)', 'Tagihan', 'Dibayar', 'Status', 'Aksi'],
+          sortedSales.map((x) => {
+            const sisa = Math.max(0, int(x.total) - int(x.paid));
+            return `
+              <tr>
+                <td>${esc(x.date)}</td>
+                <td>${esc(x.buyer || 'Umum')}</td>
+                <td>${x.unit === 'kg' ? 'Per Kg' : 'Per Butir'}</td>
+                <td>${num(x.weightKg).toFixed(2)} kg</td>
+                <td>${fmt(x.qty)} btr</td>
+                <td>${rupiah(x.total)}</td>
+                <td>${rupiah(x.paid)}</td>
+                <td>${sisa === 0 ? '<span class="badge ok">Lunas</span>' : `<span class="badge warn">Piutang ${rupiah(sisa)}</span>`}</td>
+                <td>
+                  <div class="row-actions">
+                    ${sisa > 0 ? `<button class="btn secondary xs" type="button" data-settle-sale="${esc(x.id)}">Lunasi</button>` : ''}
+                    <button class="btn danger xs" type="button" data-del-sale="${esc(x.id)}">Hapus</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+        );
+
+        $('expenseTable').innerHTML = renderTable(
+          ['Tanggal', 'Kategori', 'Pakan Masuk', 'Keterangan', 'Nominal', 'Aksi'],
+          sortedExpenses.map((x) => `
+            <tr>
+              <td>${esc(x.date)}</td>
+              <td>${esc(x.type)}</td>
+              <td>${num(x.feedKg) > 0 ? `+${num(x.feedKg).toFixed(1)} kg` : '-'}</td>
+              <td>${esc(x.note || '-')}</td>
+              <td>${rupiah(x.amount)}</td>
+              <td>
+                <button class="btn danger xs" type="button" data-del-expense="${esc(x.id)}">Hapus</button>
+              </td>
+            </tr>
+          `)
+        );
+
+        previewDaily();
+      }
+
+      // Navigasi Tab
+      function showPage(page) {
+        document.querySelectorAll('main section').forEach((s) => s.classList.add('hidden'));
+        const target = $('page-' + page);
+        if (target) target.classList.remove('hidden');
+        document.querySelectorAll('.tab').forEach((b) => {
+          b.classList.toggle('active', b.dataset.page === page);
+        });
+      }
+
+      document.querySelectorAll('.tab').forEach((btn) => {
+        btn.addEventListener('click', () => showPage(btn.dataset.page));
+      });
+
+      // Klik panduan cepat di dashboard
+      $('guideStep1').addEventListener('click', () => {
+        $('setupSection').scrollIntoView({ behavior: 'smooth' });
+        $('initialBirds').focus();
+      });
+      $('guideStep2').addEventListener('click', () => showPage('daily'));
+      $('guideStep3').addEventListener('click', () => showPage('sales'));
+
+      // 1. Pengaturan Data Awal
+      function updateGramPreview() {
+        const ratio = num($('eggsPerKg').value) || 16;
+        $('gramPerEggPreview').textContent = `Rata-rata ±${(1000 / ratio).toFixed(1)} gram / butir`;
+      }
+      $('eggsPerKg').addEventListener('input', updateGramPreview);
+
+      $('setupForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newBirds = Math.max(0, int($('initialBirds').value));
+        const newFeed = Math.max(0, num($('initialFeed').value));
+        const newRatio = num($('eggsPerKg').value);
+
+        if (newBirds < totalDeadCulled()) {
+          showToast(
+            `Populasi awal tidak boleh lebih kecil dari total ayam mati/afkir yang sudah tercatat (${fmt(totalDeadCulled())} ekor).`,
+            'error'
           );
+          return;
         }
 
-        const slug = farmName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'arroyan-farm';
-        doc.save(`laporan-${slug}-${today}.pdf`);
-        showToast('File laporan PDF berhasil diunduh.');
-      } catch (err) {
-        console.error(err);
-        showToast('Gagal membuat file PDF. Pastikan koneksi internet aktif untuk memuat pembuat PDF.', 'error');
-      } finally {
-        if (pdfBtn) {
-          pdfBtn.disabled = false;
-          pdfBtn.textContent = originalText;
+        const feedUsedNet =
+          data.daily.reduce((s, d) => s + num(d.feed), 0) -
+          data.expenses.reduce((s, x) => s + num(x.feedKg), 0);
+        if (newFeed < feedUsedNet - 0.001) {
+          showToast(
+            `Stok pakan awal terlalu kecil. Minimal ${Math.max(0, feedUsedNet).toFixed(1)} kg agar stok pakan tidak minus.`,
+            'error'
+          );
+          return;
+        }
+
+        if (newRatio < 10 || newRatio > 30) {
+          showToast('Standar isi per kg harus di antara 10 sampai 30 butir/kg.', 'error');
+          return;
+        }
+
+        data.settings = {
+          initialBirds: newBirds,
+          initialFeed: newFeed,
+          eggsPerKg: newRatio,
+          farmName: ($('farmName').value || 'Arroyan Farm').trim(),
+          startDate: $('startDate').value || getToday()
+        };
+        save();
+        showToast('Pengaturan data awal berhasil disimpan.');
+      });
+
+      // 2. Catatan Harian
+      function previewDaily() {
+        const n = int($('eggNormal').value);
+        const d = int($('eggDirty').value);
+        const c = int($('eggCracked').value);
+        const a = int($('eggAbnormal').value);
+        const tot = n + d + c + a;
+        const sellable = n + d + c;
+
+        $('eggTotalPreview').textContent = `${fmt(tot)} butir (±${eggsToKg(tot).toFixed(1)} kg)`;
+        $('eggStockPreview').textContent = `${fmt(sellable)} butir (±${eggsToKg(sellable).toFixed(1)} kg)`;
+
+        const dateVal = $('dailyDate').value;
+        const existing = data.daily.find((x) => x.date === dateVal);
+        const baseBirds = birdsNow() + (existing ? int(existing.dead) + int(existing.culled) : 0);
+        const feedKg = num($('feedUsed').value);
+        const gramPerBird = baseBirds > 0 ? (feedKg * 1000) / baseBirds : 0;
+        $('feedPerBirdPreview').textContent =
+          baseBirds > 0 ? `Konsumsi: ${gramPerBird.toFixed(1)} g / ekor` : 'Konsumsi: 0 g / ekor';
+      }
+
+      ['eggNormal', 'eggDirty', 'eggCracked', 'eggAbnormal', 'feedUsed', 'dailyDate'].forEach((id) => {
+        $(id).addEventListener('input', previewDaily);
+      });
+
+      function loadDailyToForm(dateStr) {
+        const rec = data.daily.find((x) => x.date === dateStr);
+        if (!rec) return;
+        showPage('daily');
+        $('dailyDate').value = rec.date;
+        $('eggNormal').value = rec.normal;
+        $('eggDirty').value = rec.dirty;
+        $('eggCracked').value = rec.cracked;
+        $('eggAbnormal').value = rec.abnormal;
+        $('feedUsed').value = rec.feed;
+        $('deadBirds').value = rec.dead;
+        $('culledBirds').value = rec.culled;
+        $('dailyNote').value = rec.note || '';
+        $('editDailyBadge').classList.remove('hidden');
+        $('editDailyBadge').textContent = `Mengedit: ${rec.date}`;
+        $('cancelEditDailyBtn').classList.remove('hidden');
+        $('saveDailyBtn').textContent = 'Perbarui catatan harian';
+        previewDaily();
+        $('dailyForm').scrollIntoView({ behavior: 'smooth' });
+      }
+
+      function resetDailyForm() {
+        $('dailyForm').reset();
+        $('dailyDate').value = getToday();
+        $('editDailyBadge').classList.add('hidden');
+        $('cancelEditDailyBtn').classList.add('hidden');
+        $('saveDailyBtn').textContent = 'Simpan catatan harian';
+        previewDaily();
+      }
+
+      $('cancelEditDailyBtn').addEventListener('click', resetDailyForm);
+
+      $('dailyForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const dateVal = $('dailyDate').value;
+        const oldIdx = data.daily.findIndex((x) => x.date === dateVal);
+        const oldRec = oldIdx >= 0 ? data.daily[oldIdx] : null;
+
+        const rec = {
+          id: oldRec ? oldRec.id : makeId(),
+          date: dateVal,
+          normal: Math.max(0, int($('eggNormal').value)),
+          dirty: Math.max(0, int($('eggDirty').value)),
+          cracked: Math.max(0, int($('eggCracked').value)),
+          abnormal: Math.max(0, int($('eggAbnormal').value)),
+          feed: Math.max(0, num($('feedUsed').value)),
+          dead: Math.max(0, int($('deadBirds').value)),
+          culled: Math.max(0, int($('culledBirds').value)),
+          note: ($('dailyNote').value || '').trim()
+        };
+
+        // Validasi populasi (mengembalikan angka lama jika tanggal yang sama diedit)
+        const availableBirds = birdsNow() + (oldRec ? int(oldRec.dead) + int(oldRec.culled) : 0);
+        if (rec.dead + rec.culled > availableBirds) {
+          showToast(
+            `Jumlah ayam mati + afkir (${rec.dead + rec.culled}) melebihi populasi tersedia (${fmt(availableBirds)} ekor).`,
+            'error'
+          );
+          return;
+        }
+
+        // Validasi stok pakan
+        const availableFeed = feedStock() + (oldRec ? num(oldRec.feed) : 0);
+        if (rec.feed > availableFeed + 0.001) {
+          showToast(
+            `Pemakaian pakan (${rec.feed.toFixed(1)} kg) melebihi stok pakan tersedia (${availableFeed.toFixed(1)} kg).`,
+            'error'
+          );
+          return;
+        }
+
+        // Validasi agar stok telur layak jual tidak menjadi minus saat edit
+        const resultingEggStock = eggStock() - (oldRec ? sellableEgg(oldRec) : 0) + sellableEgg(rec);
+        if (resultingEggStock < 0) {
+          showToast(
+            'Perubahan jumlah telur tidak dapat disimpan karena sebagian telur sudah tercatat terjual.',
+            'error'
+          );
+          return;
+        }
+
+        if (oldRec) {
+          const ok = await askConfirm(
+            'Perbarui Catatan Harian?',
+            `Catatan pada tanggal ${dateVal} sudah ada. Timpa dengan data yang baru?`,
+            'Ya, Perbarui',
+            false
+          );
+          if (!ok) return;
+          data.daily[oldIdx] = rec;
+          showToast('Catatan harian berhasil diperbarui.');
+        } else {
+          data.daily.push(rec);
+          showToast('Catatan harian berhasil disimpan.');
+        }
+
+        save();
+        resetDailyForm();
+      });
+
+      // 3. Penjualan (Per Kg & Per Butir)
+      function updateSaleUnitMode() {
+        const unit = $('saleUnit').value;
+        saleQtyManual = false;
+        if (unit === 'kg') {
+          $('saleWeightField').classList.remove('hidden');
+          $('saleWeightKg').required = true;
+          $('saleUnitPriceLabel').textContent = 'Harga per kg (Rp)';
+          $('saleUnitPrice').placeholder = 'Contoh: 27000';
+          $('saleQtyLabel').textContent = 'Jumlah potong stok (butir)';
+        } else {
+          $('saleWeightField').classList.add('hidden');
+          $('saleWeightKg').required = false;
+          $('saleWeightKg').value = '';
+          $('saleUnitPriceLabel').textContent = 'Harga per butir (Rp)';
+          $('saleUnitPrice').placeholder = 'Contoh: 1800';
+          $('saleQtyLabel').textContent = 'Jumlah telur terjual (butir)';
+        }
+        recalcSale();
+      }
+
+      function recalcSale() {
+        const unit = $('saleUnit').value;
+        const ratio = getEggsPerKg();
+        const price = Math.max(0, num($('saleUnitPrice').value));
+        let total = 0;
+
+        if (unit === 'kg') {
+          const weight = Math.max(0, num($('saleWeightKg').value));
+          if (!saleQtyManual) {
+            const estQty = weight > 0 ? Math.round(weight * ratio) : '';
+            $('saleQty').value = estQty;
+          }
+          const qty = Math.max(0, int($('saleQty').value));
+          total = Math.round(weight * price);
+
+          const trays = (qty / 30).toFixed(1);
+          const avgGram = qty > 0 && weight > 0 ? ((weight * 1000) / qty).toFixed(1) : (1000 / ratio).toFixed(1);
+          $('saleQtyHint').textContent =
+            qty > 0
+              ? `Setara ±${trays} tray (isi 30) · Rata-rata ${avgGram} g/butir`
+              : `Otomatis dihitung (${ratio} btr/kg), dapat diubah sesuai jumlah tray fisik`;
+        } else {
+          const qty = Math.max(0, int($('saleQty').value));
+          total = Math.round(qty * price);
+          const estKg = eggsToKg(qty);
+          const trays = (qty / 30).toFixed(1);
+          $('saleQtyHint').textContent =
+            qty > 0
+              ? `Setara ±${trays} tray · Estimasi berat ±${estKg.toFixed(2)} kg`
+              : 'Masukkan jumlah butir yang terjual';
+        }
+
+        $('saleTotalPreview').value = rupiah(total);
+
+        if (!salePaidManual) {
+          $('salePaid').value = total > 0 ? total : '';
+        }
+        updateSaleDebtHint(total);
+      }
+
+      function updateSaleDebtHint(totalOverride) {
+        const unit = $('saleUnit').value;
+        const price = Math.max(0, num($('saleUnitPrice').value));
+        const total =
+          typeof totalOverride === 'number'
+            ? totalOverride
+            : unit === 'kg'
+            ? Math.round(Math.max(0, num($('saleWeightKg').value)) * price)
+            : Math.round(Math.max(0, int($('saleQty').value)) * price);
+
+        const paid = Math.max(0, int($('salePaid').value));
+        const sisa = total - paid;
+        if (total === 0) {
+          $('saleDebtHint').textContent = 'Status: Menunggu nominal';
+        } else if (sisa <= 0) {
+          $('saleDebtHint').textContent = 'Status: Lunas';
+        } else {
+          $('saleDebtHint').textContent = `Belum lunas · Tercatat piutang: ${rupiah(sisa)}`;
         }
       }
-    }
 
-    function setupPdfButton() {
-      const csvBtn = $('exportBtn');
-      if (!csvBtn || $('exportPdfBtn')) return;
-      const wrap = document.createElement('div');
-      wrap.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center';
-      csvBtn.parentNode.insertBefore(wrap, csvBtn);
-      wrap.appendChild(csvBtn);
+      $('saleUnit').addEventListener('change', updateSaleUnitMode);
+      $('saleWeightKg').addEventListener('input', recalcSale);
+      $('saleUnitPrice').addEventListener('input', recalcSale);
+      $('saleQty').addEventListener('input', () => {
+        if ($('saleUnit').value === 'kg') {
+          saleQtyManual = true;
+        }
+        recalcSale();
+      });
+      $('salePaid').addEventListener('input', () => {
+        salePaidManual = true;
+        updateSaleDebtHint();
+      });
+      $('fillFullPaidBtn').addEventListener('click', () => {
+        salePaidManual = false;
+        recalcSale();
+      });
 
-      const pdfBtn = document.createElement('button');
-      pdfBtn.type = 'button';
-      pdfBtn.className = 'btn';
-      pdfBtn.id = 'exportPdfBtn';
-      pdfBtn.textContent = 'Unduh PDF';
-      wrap.appendChild(pdfBtn);
+      $('salesForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const unit = $('saleUnit').value;
+        const ratio = getEggsPerKg();
+        const qty = int($('saleQty').value);
+        const unitPrice = num($('saleUnitPrice').value);
+        const weightKg = unit === 'kg' ? num($('saleWeightKg').value) : +(qty / ratio).toFixed(2);
+        const total = unit === 'kg' ? Math.round(weightKg * unitPrice) : Math.round(qty * unitPrice);
+        const paid = int($('salePaid').value);
 
-      pdfBtn.addEventListener('click', exportToPdf);
-    }
+        if (unit === 'kg' && weightKg <= 0) {
+          showToast('Isi berat timbangan telur dalam kg.', 'error');
+          return;
+        }
+        if (qty <= 0) {
+          showToast('Jumlah potong stok telur harus minimal 1 butir.', 'error');
+          return;
+        }
+        if (qty > eggStock()) {
+          showToast(`Stok telur tidak mencukupi. Stok layak jual saat ini: ${fmt(eggStock())} butir.`, 'error');
+          return;
+        }
+        if (total <= 0) {
+          showToast('Harga satuan harus lebih besar dari Rp0.', 'error');
+          return;
+        }
+        if (paid < 0 || paid > total) {
+          showToast('Uang diterima tidak boleh negatif atau melebihi total tagihan.', 'error');
+          return;
+        }
 
-    // Inisialisasi
-    setupPdfButton();
-    setDates();
-    render();
-    previewEgg();
-    updateSaleUnitMode();
-  })();
+        data.sales.push({
+          id: makeId(),
+          date: $('saleDate').value || getToday(),
+          buyer: ($('buyer').value || 'Umum').trim(),
+          unit,
+          weightKg: +weightKg.toFixed(2),
+          unitPrice,
+          qty,
+          total,
+          paid
+        });
+
+        save();
+        e.target.reset();
+        $('saleDate').value = getToday();
+        $('saleUnit').value = unit;
+        saleQtyManual = false;
+        salePaidManual = false;
+        updateSaleUnitMode();
+        showToast('Transaksi penjualan berhasil disimpan.');
+      });
+
+      // 4. Pengeluaran
+      $('expenseType').addEventListener('change', () => {
+        const isFeed = $('expenseType').value === 'Pakan masuk';
+        $('feedPurchaseField').classList.toggle('hidden', !isFeed);
+        if (!isFeed) $('feedBought').value = 0;
+      });
+
+      $('expenseForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const type = $('expenseType').value;
+        const feedKg = type === 'Pakan masuk' ? num($('feedBought').value) : 0;
+        const amount = int($('expenseAmount').value);
+
+        if (type === 'Pakan masuk' && feedKg <= 0) {
+          showToast('Isi jumlah pakan yang dibeli dalam satuan kg.', 'error');
+          return;
+        }
+        if (amount <= 0) {
+          showToast('Nominal pengeluaran harus lebih besar dari Rp0.', 'error');
+          return;
+        }
+
+        data.expenses.push({
+          id: makeId(),
+          date: $('expenseDate').value || getToday(),
+          type,
+          feedKg,
+          amount,
+          note: ($('expenseNote').value || '').trim()
+        });
+
+        save();
+        e.target.reset();
+        $('expenseDate').value = getToday();
+        $('feedPurchaseField').classList.remove('hidden');
+        showToast('Pengeluaran berhasil disimpan.');
+      });
+
+      // 5. Delegasi Aksi Tabel (Edit, Hapus, Lunasi Piutang)
+      document.addEventListener('click', async (e) => {
+        const editDailyDate = e.target.dataset.editDaily;
+        if (editDailyDate) {
+          loadDailyToForm(editDailyDate);
+          return;
+        }
+
+        const delDailyId = e.target.dataset.delDaily;
+        if (delDailyId) {
+          const target = data.daily.find((d) => d.id === delDailyId);
+          if (!target) return;
+          if (eggStock() - sellableEgg(target) < 0) {
+            showToast('Catatan ini tidak dapat dihapus karena sebagian telur sudah tercatat terjual.', 'error');
+            return;
+          }
+          const ok = await askConfirm(
+            'Hapus Catatan Harian?',
+            `Hapus catatan tanggal ${target.date} (${fmt(totalEgg(target))} butir)?`
+          );
+          if (!ok) return;
+          data.daily = data.daily.filter((d) => d.id !== delDailyId);
+          save();
+          showToast('Catatan harian telah dihapus.');
+          return;
+        }
+
+        const settleSaleId = e.target.dataset.settleSale;
+        if (settleSaleId) {
+          const sale = data.sales.find((s) => s.id === settleSaleId);
+          if (!sale) return;
+          const sisa = Math.max(0, int(sale.total) - int(sale.paid));
+          const ok = await askConfirm(
+            'Lunasi Piutang Penjualan?',
+            `Catat pelunasan sisa piutang sebesar ${rupiah(sisa)} dari pembeli "${sale.buyer}"?`,
+            'Ya, Tandai Lunas',
+            false
+          );
+          if (!ok) return;
+          sale.paid = sale.total;
+          save();
+          showToast('Piutang penjualan telah ditandai lunas.');
+          return;
+        }
+
+        const delSaleId = e.target.dataset.delSale;
+        if (delSaleId) {
+          const sale = data.sales.find((s) => s.id === delSaleId);
+          if (!sale) return;
+          const ok = await askConfirm(
+            'Hapus Catatan Penjualan?',
+            `Hapus penjualan kepada "${sale.buyer}" senilai ${rupiah(sale.total)}? Stok telur akan dikembalikan.`
+          );
+          if (!ok) return;
+          data.sales = data.sales.filter((s) => s.id !== delSaleId);
+          save();
+          showToast('Catatan penjualan dihapus & stok telur dikembalikan.');
+          return;
+        }
+
+        const delExpId = e.target.dataset.delExpense;
+        if (delExpId) {
+          const exp = data.expenses.find((x) => x.id === delExpId);
+          if (!exp) return;
+          if (num(exp.feedKg) > 0 && feedStock() - num(exp.feedKg) < -0.001) {
+            showToast(
+              'Pembelian pakan ini tidak dapat dihapus karena sebagian stok pakan sudah terpakai di catatan harian.',
+              'error'
+            );
+            return;
+          }
+          const ok = await askConfirm(
+            'Hapus Pengeluaran?',
+            `Hapus catatan pengeluaran "${exp.type}" sebesar ${rupiah(exp.amount)}?`
+          );
+          if (!ok) return;
+          data.expenses = data.expenses.filter((x) => x.id !== delExpId);
+          save();
+          showToast('Catatan pengeluaran telah dihapus.');
+        }
+      });
+
+      // 6. Export CSV
+      $('exportCsvBtn').addEventListener('click', () => {
+        const headers = [
+          'Tanggal',
+          'Jenis Aktivitas',
+          'Keterangan / Pembeli',
+          'Normal (Btr)',
+          'Kotor (Btr)',
+          'Retak (Btr)',
+          'Abnormal (Btr)',
+          'Total Telur (Btr)',
+          'Berat (Kg)',
+          'Satuan Jual',
+          'Pakan Masuk (Kg)',
+          'Pakan Pakai (Kg)',
+          'Mati/Afkir (Ekor)',
+          'Omzet / Pengeluaran (Rp)',
+          'Kas Diterima (Rp)',
+          'Piutang (Rp)'
+        ];
+
+        const rows = [
+          headers,
+          ...data.daily.map((d) => {
+            const tot = totalEgg(d);
+            return [
+              d.date,
+              'Catatan Harian',
+              d.note || '-',
+              d.normal,
+              d.dirty,
+              d.cracked,
+              d.abnormal,
+              tot,
+              eggsToKg(tot).toFixed(2),
+              '-',
+              0,
+              num(d.feed).toFixed(1),
+              int(d.dead) + int(d.culled),
+              0,
+              0,
+              0
+            ];
+          }),
+          ...data.sales.map((x) => [
+            x.date,
+            'Penjualan Telur',
+            x.buyer || 'Umum',
+            0,
+            0,
+            0,
+            0,
+            int(x.qty),
+            num(x.weightKg).toFixed(2),
+            x.unit === 'kg' ? 'Per Kg' : 'Per Butir',
+            0,
+            0,
+            0,
+            int(x.total),
+            int(x.paid),
+            Math.max(0, int(x.total) - int(x.paid))
+          ]),
+          ...data.expenses.map((x) => [
+            x.date,
+            `Pengeluaran - ${x.type}`,
+            x.note || '-',
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            '-',
+            num(x.feedKg).toFixed(1),
+            0,
+            0,
+            -int(x.amount),
+            0,
+            0
+          ])
+        ];
+
+        const csv = rows
+          .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+          .join('\n');
+        const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        const slug = (data.settings.farmName || 'arroyan-farm')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'arroyan-farm';
+        a.href = URL.createObjectURL(blob);
+        a.download = `laporan-${slug}-${getToday()}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('File laporan CSV berhasil diunduh.');
+      });
+
+      // 7. Export PDF Lengkap
+      const scriptCache = {};
+      function loadScriptOnce(src) {
+        if (!scriptCache[src]) {
+          scriptCache[src] = new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = src;
+            s.onload = () => resolve();
+            s.onerror = () => {
+              delete scriptCache[src];
+              reject(new Error('Gagal memuat pustaka PDF'));
+            };
+            document.head.appendChild(s);
+          });
+        }
+        return scriptCache[src];
+      }
+
+      async function ensurePdfLibraries() {
+        if (!window.jspdf) {
+          await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+        }
+        if (!window.jspdf?.jsPDF?.API?.autoTable) {
+          await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+        }
+      }
+
+      $('exportPdfBtn').addEventListener('click', async () => {
+        const btn = $('exportPdfBtn');
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Menyiapkan PDF...';
+
+        try {
+          await ensurePdfLibraries();
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+          const pageWidth = doc.internal.pageSize.getWidth();
+          const margin = 14;
+          const today = getToday();
+          const ratio = getEggsPerKg();
+          const farmName = (data.settings.farmName || 'Arroyan Farm').trim();
+
+          const alive = birdsNow();
+          const currentFeed = feedStock();
+          const currentEggs = eggStock();
+          const totalProduced = data.daily.reduce((s, d) => s + totalEgg(d), 0);
+          const totalSold = data.sales.reduce((s, x) => s + int(x.qty), 0);
+          const totalSoldKg = data.sales.reduce((s, x) => s + num(x.weightKg), 0);
+          const totalOmzet = data.sales.reduce((s, x) => s + int(x.total), 0);
+          const totalCashIn = data.sales.reduce((s, x) => s + int(x.paid), 0);
+          const totalDebt = data.sales.reduce((s, x) => s + Math.max(0, int(x.total) - int(x.paid)), 0);
+          const totalExp = data.expenses.reduce((s, x) => s + int(x.amount), 0);
+          const netCash = totalCashIn - totalExp;
+
+          // Kop Laporan
+          doc.setFillColor(29, 91, 69);
+          doc.rect(0, 0, pageWidth, 28, 'F');
+          doc.setTextColor(255, 255, 255);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(15);
+          doc.text(farmName.toUpperCase(), margin, 12);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.5);
+          doc.text('Laporan Operasional & Keuangan Peternakan Ayam Petelur', margin, 18);
+          doc.setFontSize(8.5);
+          doc.text(
+            `Periode: ${data.settings.startDate || today} s/d ${today}   |   Standar: ${ratio} butir/kg`,
+            margin,
+            23.5
+          );
+
+          let y = 35;
+
+          // Bagian 1: Ringkasan
+          doc.setTextColor(28, 43, 36);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.text('1. Ringkasan Kondisi & Keuangan Usaha', margin, y);
+          y += 3;
+
+          doc.autoTable({
+            startY: y,
+            margin: { left: margin, right: margin },
+            theme: 'grid',
+            styles: { fontSize: 8.5, cellPadding: 2.5, textColor: [28, 43, 36] },
+            headStyles: { fillColor: [234, 243, 237], textColor: [29, 91, 69], fontStyle: 'bold' },
+            head: [['Indikator Operasional', 'Nilai', 'Indikator Keuangan', 'Nilai']],
+            body: [
+              ['Populasi Ayam Awal', `${fmt(data.settings.initialBirds)} ekor`, 'Total Omzet Penjualan', rupiah(totalOmzet)],
+              ['Ayam Hidup Saat Ini', `${fmt(alive)} ekor (susut ${fmt(totalDeadCulled())})`, 'Total Kas Diterima', rupiah(totalCashIn)],
+              ['Stok Pakan Tersisa', `${currentFeed.toFixed(1)} kg`, 'Piutang Belum Lunas', rupiah(totalDebt)],
+              ['Stok Telur Layak Jual', `${fmt(currentEggs)} btr (±${eggsToKg(currentEggs).toFixed(1)} kg)`, 'Total Pengeluaran', rupiah(totalExp)],
+              ['Total Telur Diproduksi', `${fmt(totalProduced)} btr (±${eggsToKg(totalProduced).toFixed(1)} kg)`, 'Selisih Kas (Masuk - Keluar)', rupiah(netCash)],
+              ['Total Telur Terjual', `${fmt(totalSold)} btr (${totalSoldKg.toFixed(1)} kg)`, 'Tanggal Cetak Laporan', today]
+            ]
+          });
+
+          y = (doc.lastAutoTable?.finalY || y) + 8;
+
+          // Bagian 2: Catatan Harian
+          if (y > 250) { doc.addPage(); y = 18; }
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.text('2. Riwayat Catatan Harian', margin, y);
+          y += 3;
+
+          const sortedDaily = data.daily.slice().sort((a, b) => b.date.localeCompare(a.date));
+          doc.autoTable({
+            startY: y,
+            margin: { left: margin, right: margin },
+            theme: 'striped',
+            styles: { fontSize: 7.5, cellPadding: 2, textColor: [28, 43, 36] },
+            headStyles: { fillColor: [29, 91, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+            head: [['Tanggal', 'Normal', 'Kotor', 'Retak', 'Abn.', 'Total (Btr)', 'Est. (Kg)', 'Pakan', 'Mati', 'Afkir', 'Catatan']],
+            body: sortedDaily.length
+              ? sortedDaily.map((d) => {
+                  const tot = totalEgg(d);
+                  return [
+                    d.date,
+                    fmt(d.normal),
+                    fmt(d.dirty),
+                    fmt(d.cracked),
+                    fmt(d.abnormal),
+                    fmt(tot),
+                    eggsToKg(tot).toFixed(1),
+                    `${num(d.feed).toFixed(1)} kg`,
+                    fmt(d.dead),
+                    fmt(d.culled),
+                    (d.note || '-').slice(0, 32)
+                  ];
+                })
+              : [['-', '-', '-', '-', '-', 'Belum ada catatan harian', '-', '-', '-', '-', '-']]
+          });
+
+          y = (doc.lastAutoTable?.finalY || y) + 8;
+
+          // Bagian 3: Penjualan
+          if (y > 250) { doc.addPage(); y = 18; }
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.text('3. Riwayat Penjualan Telur', margin, y);
+          y += 3;
+
+          const sortedSales = data.sales.slice().sort((a, b) => b.date.localeCompare(a.date));
+          doc.autoTable({
+            startY: y,
+            margin: { left: margin, right: margin },
+            theme: 'striped',
+            styles: { fontSize: 7.5, cellPadding: 2, textColor: [28, 43, 36] },
+            headStyles: { fillColor: [29, 91, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+            head: [['Tanggal', 'Pembeli', 'Satuan', 'Berat (Kg)', 'Stok (Btr)', 'Total Tagihan', 'Dibayar', 'Status']],
+            body: sortedSales.length
+              ? sortedSales.map((x) => {
+                  const sisa = Math.max(0, int(x.total) - int(x.paid));
+                  return [
+                    x.date,
+                    (x.buyer || 'Umum').slice(0, 22),
+                    x.unit === 'kg' ? 'Per Kg' : 'Per Butir',
+                    num(x.weightKg).toFixed(2),
+                    fmt(x.qty),
+                    rupiah(x.total),
+                    rupiah(x.paid),
+                    sisa === 0 ? 'Lunas' : `Piutang ${rupiah(sisa)}`
+                  ];
+                })
+              : [['-', 'Belum ada catatan penjualan', '-', '-', '-', '-', '-', '-']]
+          });
+
+          y = (doc.lastAutoTable?.finalY || y) + 8;
+
+          // Bagian 4: Pengeluaran
+          if (y > 250) { doc.addPage(); y = 18; }
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.text('4. Riwayat Pengeluaran & Pembelian', margin, y);
+          y += 3;
+
+          const sortedExpenses = data.expenses.slice().sort((a, b) => b.date.localeCompare(a.date));
+          doc.autoTable({
+            startY: y,
+            margin: { left: margin, right: margin },
+            theme: 'striped',
+            styles: { fontSize: 7.5, cellPadding: 2, textColor: [28, 43, 36] },
+            headStyles: { fillColor: [29, 91, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+            head: [['Tanggal', 'Kategori', 'Keterangan', 'Pakan Masuk (Kg)', 'Nominal (Rp)']],
+            body: sortedExpenses.length
+              ? sortedExpenses.map((x) => [
+                  x.date,
+                  x.type,
+                  (x.note || '-').slice(0, 45),
+                  num(x.feedKg) > 0 ? num(x.feedKg).toFixed(1) : '-',
+                  rupiah(x.amount)
+                ])
+              : [['-', 'Belum ada catatan pengeluaran', '-', '-', '-']]
+          });
+
+          // Nomor halaman
+          const pageCount = doc.internal.getNumberOfPages();
+          for (let i = 1; i <= pageCount; i++) {
+            doc.setPage(i);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(113, 128, 120);
+            doc.text(
+              `${farmName} · Laporan Otomatis   |   Halaman ${i} dari ${pageCount}`,
+              margin,
+              doc.internal.pageSize.getHeight() - 8
+            );
+          }
+
+          const slug = farmName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'arroyan-farm';
+          doc.save(`laporan-${slug}-${today}.pdf`);
+          showToast('File laporan PDF berhasil diunduh.');
+        } catch (err) {
+          console.error(err);
+          showToast('Gagal membuat file PDF. Pastikan perangkat terhubung ke internet.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+      });
+
+      // 8. Cadangkan & Pulihkan JSON + Reset
+      $('backupJsonBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        const slug = (data.settings.farmName || 'arroyan-farm')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'arroyan-farm';
+        a.href = URL.createObjectURL(blob);
+        a.download = `backup-${slug}-${getToday()}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('File cadangan JSON berhasil diunduh.');
+      });
+
+      $('restoreJsonInput').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (!parsed || typeof parsed !== 'object' || !parsed.settings) {
+            throw new Error('Format file tidak valid');
+          }
+          const ok = await askConfirm(
+            'Pulihkan Data dari Cadangan?',
+            'Data yang tersimpan saat ini akan diganti dengan isi file cadangan JSON yang dipilih.',
+            'Ya, Pulihkan',
+            false
+          );
+          if (!ok) return;
+          data = normalizeData(parsed);
+          save();
+          showToast('Data berhasil dipulihkan dari file cadangan.');
+        } catch (err) {
+          showToast('File cadangan tidak valid atau rusak.', 'error');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      $('resetBtn').addEventListener('click', async () => {
+        const ok = await askConfirm(
+          'Hapus Seluruh Data?',
+          'Semua catatan harian, penjualan, pengeluaran, dan pengaturan di perangkat ini akan dihapus permanen.'
+        );
+        if (!ok) return;
+        localStorage.removeItem(STORAGE_KEY);
+        data = defaultData();
+        setDates();
+        save();
+        showToast('Seluruh data lokal telah dihapus.');
+      });
+
+      // Inisialisasi Awal
+      setDates();
+      render();
+      previewDaily();
+      updateSaleUnitMode();
+    })();
   </script>
-  </body>
-  </html>
+</body>
+</html>
