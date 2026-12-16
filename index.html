@@ -1,0 +1,260 @@
+<!-- ... existing code ... -->
+        ...data.expenses.map(x => [
+          x.date, `Pengeluaran - ${x.type}`, x.note || '-',
+          0, 0, 0, 0, 0, 0, '-',
+          num(x.feedKg), 0, 0, -num(x.amount), 0, 0
+        ])
+      ];
+// ... existing code ...
+    // 7. Export Laporan PDF Lengkap
+    const pdfScriptCache = {};
+    function loadScriptOnce(src) {
+      if (!pdfScriptCache[src]) {
+        pdfScriptCache[src] = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = src;
+          script.onload = () => resolve();
+          script.onerror = () => {
+            delete pdfScriptCache[src];
+            reject(new Error('Gagal memuat pustaka PDF'));
+          };
+          document.head.appendChild(script);
+        });
+      }
+      return pdfScriptCache[src];
+    }
+
+    async function ensurePdfLibraries() {
+      if (!window.jspdf) {
+        await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+      }
+      if (!window.jspdf?.jsPDF?.API?.autoTable) {
+        await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+      }
+    }
+
+    async function exportToPdf() {
+      const pdfBtn = $('exportPdfBtn');
+      const originalText = pdfBtn ? pdfBtn.textContent : 'Unduh PDF';
+      if (pdfBtn) {
+        pdfBtn.disabled = true;
+        pdfBtn.textContent = 'Menyiapkan PDF...';
+      }
+
+      try {
+        await ensurePdfLibraries();
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const margin = 14;
+        const today = getToday();
+        const ratio = getEggsPerKg();
+        const farmName = (data.settings.farmName || 'Arroyan Farm').trim();
+
+        // Hitung ringkasan utama
+        const alive = birdsNow();
+        const currentFeed = feedStock();
+        const currentEggs = eggStock();
+        const totalProduced = data.daily.reduce((s, d) => s + totalEgg(d), 0);
+        const totalSold = data.sales.reduce((s, x) => s + num(x.qty), 0);
+        const totalSoldKg = data.sales.reduce((s, x) => s + num(x.weightKg), 0);
+        const totalOmzet = data.sales.reduce((s, x) => s + num(x.total), 0);
+        const totalCashIn = data.sales.reduce((s, x) => s + num(x.paid), 0);
+        const totalDebt = data.sales.reduce((s, x) => s + Math.max(0, num(x.total) - num(x.paid)), 0);
+        const totalExp = data.expenses.reduce((s, x) => s + num(x.amount), 0);
+        const netCash = totalCashIn - totalExp;
+
+        // Kop Laporan
+        doc.setFillColor(29, 91, 69);
+        doc.rect(0, 0, pageWidth, 28, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(15);
+        doc.text(farmName.toUpperCase(), margin, 12);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.text('Laporan Operasional & Keuangan Peternakan Ayam Petelur', margin, 18);
+        doc.setFontSize(8.5);
+        doc.text(`Periode: ${data.settings.startDate || today} s/d ${today}   |   Standar: ${ratio} butir/kg`, margin, 23.5);
+
+        let y = 35;
+
+        // Bagian 1: Ringkasan Kondisi & Keuangan
+        doc.setTextColor(28, 43, 36);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('1. Ringkasan Kondisi & Keuangan Usaha', margin, y);
+        y += 3;
+
+        doc.autoTable({
+          startY: y,
+          margin: { left: margin, right: margin },
+          theme: 'grid',
+          styles: { fontSize: 8.5, cellPadding: 2.5, textColor: [28, 43, 36] },
+          headStyles: { fillColor: [234, 243, 237], textColor: [29, 91, 69], fontStyle: 'bold' },
+          head: [['Indikator Operasional', 'Nilai', 'Indikator Keuangan', 'Nilai']],
+          body: [
+            ['Populasi Ayam Awal', `${fmt(data.settings.initialBirds)} ekor`, 'Total Omzet Penjualan', rupiah(totalOmzet)],
+            ['Ayam Hidup Saat Ini', `${fmt(alive)} ekor (susut ${fmt(totalDeadCulled())})`, 'Total Kas Diterima', rupiah(totalCashIn)],
+            ['Stok Pakan Tersisa', `${currentFeed.toFixed(1)} kg`, 'Piutang Belum Lunas', rupiah(totalDebt)],
+            ['Stok Telur Layak Jual', `${fmt(currentEggs)} btr (±${(currentEggs / ratio).toFixed(1)} kg)`, 'Total Pengeluaran', rupiah(totalExp)],
+            ['Total Telur Diproduksi', `${fmt(totalProduced)} btr (±${(totalProduced / ratio).toFixed(1)} kg)`, 'Selisih Kas (Masuk - Keluar)', rupiah(netCash)],
+            ['Total Telur Terjual', `${fmt(totalSold)} btr (${totalSoldKg.toFixed(1)} kg)`, 'Tanggal Cetak Laporan', today]
+          ]
+        });
+
+        y = (doc.lastAutoTable?.finalY || y) + 8;
+
+        // Bagian 2: Riwayat Catatan Harian
+        if (y > 250) { doc.addPage(); y = 18; }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('2. Riwayat Catatan Harian', margin, y);
+        y += 3;
+
+        const sortedDaily = data.daily.slice().sort((a, b) => b.date.localeCompare(a.date));
+        doc.autoTable({
+          startY: y,
+          margin: { left: margin, right: margin },
+          theme: 'striped',
+          styles: { fontSize: 7.5, cellPadding: 2, textColor: [28, 43, 36] },
+          headStyles: { fillColor: [29, 91, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+          head: [['Tanggal', 'Normal', 'Kotor', 'Retak', 'Abn.', 'Total (Btr)', 'Est. (Kg)', 'Pakan (Kg)', 'Mati', 'Afkir', 'Catatan']],
+          body: sortedDaily.length
+            ? sortedDaily.map(d => {
+                const tot = totalEgg(d);
+                return [
+                  d.date,
+                  fmt(d.normal),
+                  fmt(d.dirty),
+                  fmt(d.cracked),
+                  fmt(d.abnormal),
+                  fmt(tot),
+                  (tot / ratio).toFixed(1),
+                  num(d.feed).toFixed(1),
+                  fmt(d.dead),
+                  fmt(d.culled),
+                  (d.note || '-').slice(0, 35)
+                ];
+              })
+            : [['-', '-', '-', '-', '-', 'Belum ada catatan harian', '-', '-', '-', '-', '-']]
+        });
+
+        y = (doc.lastAutoTable?.finalY || y) + 8;
+
+        // Bagian 3: Riwayat Penjualan Telur
+        if (y > 250) { doc.addPage(); y = 18; }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('3. Riwayat Penjualan Telur', margin, y);
+        y += 3;
+
+        const sortedSales = data.sales.slice().sort((a, b) => b.date.localeCompare(a.date));
+        doc.autoTable({
+          startY: y,
+          margin: { left: margin, right: margin },
+          theme: 'striped',
+          styles: { fontSize: 7.5, cellPadding: 2, textColor: [28, 43, 36] },
+          headStyles: { fillColor: [29, 91, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+          head: [['Tanggal', 'Pembeli', 'Satuan', 'Berat (Kg)', 'Stok (Btr)', 'Total Tagihan', 'Dibayar', 'Status']],
+          body: sortedSales.length
+            ? sortedSales.map(x => {
+                const sisa = Math.max(0, num(x.total) - num(x.paid));
+                return [
+                  x.date,
+                  (x.buyer || 'Umum').slice(0, 22),
+                  x.unit === 'kg' ? 'Per Kg' : 'Per Butir',
+                  num(x.weightKg).toFixed(2),
+                  fmt(x.qty),
+                  rupiah(x.total),
+                  rupiah(x.paid),
+                  sisa === 0 ? 'Lunas' : `Piutang ${rupiah(sisa)}`
+                ];
+              })
+            : [['-', 'Belum ada catatan penjualan', '-', '-', '-', '-', '-', '-']]
+        });
+
+        y = (doc.lastAutoTable?.finalY || y) + 8;
+
+        // Bagian 4: Riwayat Pengeluaran & Pembelian
+        if (y > 250) { doc.addPage(); y = 18; }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('4. Riwayat Pengeluaran & Pembelian', margin, y);
+        y += 3;
+
+        const sortedExpenses = data.expenses.slice().sort((a, b) => b.date.localeCompare(a.date));
+        doc.autoTable({
+          startY: y,
+          margin: { left: margin, right: margin },
+          theme: 'striped',
+          styles: { fontSize: 7.5, cellPadding: 2, textColor: [28, 43, 36] },
+          headStyles: { fillColor: [29, 91, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+          head: [['Tanggal', 'Kategori', 'Keterangan', 'Pakan Masuk (Kg)', 'Nominal (Rp)']],
+          body: sortedExpenses.length
+            ? sortedExpenses.map(x => [
+                x.date,
+                x.type,
+                (x.note || '-').slice(0, 45),
+                num(x.feedKg) > 0 ? num(x.feedKg).toFixed(1) : '-',
+                rupiah(x.amount)
+              ])
+            : [['-', 'Belum ada catatan pengeluaran', '-', '-', '-']]
+        });
+
+        // Nomor halaman di footer setiap halaman
+        const pageCount = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= pageCount; i++) {
+          doc.setPage(i);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(113, 128, 120);
+          doc.text(
+            `${farmName} · Laporan Otomatis   |   Halaman ${i} dari ${pageCount}`,
+            margin,
+            doc.internal.pageSize.getHeight() - 8
+          );
+        }
+
+        const slug = farmName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'arroyan-farm';
+        doc.save(`laporan-${slug}-${today}.pdf`);
+        showToast('File laporan PDF berhasil diunduh.');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal membuat file PDF. Pastikan koneksi internet aktif untuk memuat pembuat PDF.', 'error');
+      } finally {
+        if (pdfBtn) {
+          pdfBtn.disabled = false;
+          pdfBtn.textContent = originalText;
+        }
+      }
+    }
+
+    function setupPdfButton() {
+      const csvBtn = $('exportBtn');
+      if (!csvBtn || $('exportPdfBtn')) return;
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+      csvBtn.parentNode.insertBefore(wrap, csvBtn);
+      wrap.appendChild(csvBtn);
+
+      const pdfBtn = document.createElement('button');
+      pdfBtn.type = 'button';
+      pdfBtn.className = 'btn';
+      pdfBtn.id = 'exportPdfBtn';
+      pdfBtn.textContent = 'Unduh PDF';
+      wrap.appendChild(pdfBtn);
+
+      pdfBtn.addEventListener('click', exportToPdf);
+    }
+
+    // Inisialisasi
+    setupPdfButton();
+    setDates();
+    render();
+    previewEgg();
+    updateSaleUnitMode();
+  })();
+  </script>
+  </body>
+  </html>
